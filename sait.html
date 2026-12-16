@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FocusGuard — Анти-прокрастинатор</title>
+<style>
+  :root {
+    --accent: #ff8c42;
+    --accent-dark: #e06f2a;
+    --bg-1: #0f1b2d;
+    --bg-2: #16263f;
+    --card: #1a2b45;
+    --text: #e8eef7;
+    --muted: #8fa3bf;
+    --surface: rgba(255,255,255,0.08);
+    --surface-hover: rgba(255,255,255,0.16);
+    --shadow: rgba(0,0,0,0.3);
+    --success: #3ddc97;
+    --danger: #ff5c5c;
+  }
+
+  body.light {
+    --bg-1: #f4f7fb;
+    --bg-2: #e8eef7;
+    --card: #ffffff;
+    --text: #1a2b45;
+    --muted: #6b7c93;
+    --surface: rgba(15,27,45,0.06);
+    --surface-hover: rgba(15,27,45,0.12);
+    --shadow: rgba(15,27,45,0.12);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, var(--bg-1) 0%, var(--bg-2) 100%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+    display: flex;
+    justify-content: center;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  .app { width: 100%; max-width: 720px; }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .logo span { color: var(--accent); }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .stats {
+    display: flex;
+    gap: 16px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .stats b { color: var(--accent); font-size: 16px; }
+
+  .theme-toggle {
+    background: var(--surface);
+    border: none;
+    border-radius: 12px;
+    padding: 8px 14px;
+    font-size: 18px;
+    cursor: pointer;
+    color: var(--text);
+    transition: background 0.2s;
+  }
+  .theme-toggle:hover { background: var(--surface-hover); }
+
+  .palette {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    background: var(--surface);
+    padding: 6px 10px;
+    border-radius: 999px;
+  }
+
+  .palette-label {
+    font-size: 13px;
+    color: var(--muted);
+    margin-right: 4px;
+  }
+
+  .swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s;
+    padding: 0;
+  }
+  .swatch:hover { transform: scale(1.15); }
+  .swatch.active { border-color: var(--text); }
+
+  .card {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 28px;
+    margin-bottom: 20px;
+    box-shadow: 0 8px 30px var(--shadow);
+    transition: background 0.3s;
+  }
+
+  .timer-card { text-align: center; }
+
+  .timer {
+    font-size: 84px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    margin: 12px 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .timer.break { color: var(--success); }
+  .timer.running { color: var(--accent); }
+
+  .mode-label {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--muted);
+  }
+
+  .focus-warning {
+    display: none;
+    margin: 8px auto 0;
+    padding: 8px 18px;
+    background: var(--accent);
+    color: #0f1b2d;
+    font-weight: 700;
+    font-size: 15px;
+    border-radius: 999px;
+    width: fit-content;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .focus-warning.visible { display: block; }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.06); opacity: 0.85; }
+  }
+
+  .progress-bar {
+    height: 8px;
+    background: var(--surface);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 18px 0;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-dark));
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+
+  .buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  button {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 12px 28px;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.2s;
+  }
+  button:active { transform: scale(0.96); }
+
+  .btn-primary { background: var(--accent); color: #0f1b2d; }
+  .btn-primary:hover { background: var(--accent-dark); }
+
+  .btn-secondary { background: var(--surface); color: var(--text); }
+  .btn-secondary:hover { background: var(--surface-hover); }
+
+  h2 { font-size: 18px; margin-bottom: 16px; }
+
+  .task-input { display: flex; gap: 10px; margin-bottom: 16px; }
+
+  .task-input input {
+    flex: 1;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 2px solid transparent;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+    transition: border 0.2s;
+  }
+  .task-input input:focus { border-color: var(--accent); }
+  .task-input input::placeholder { color: var(--muted); }
+
+  .task-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+
+  .task-list li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--surface);
+    border-radius: 12px;
+    transition: background 0.2s;
+  }
+  .task-list li:hover { background: var(--surface-hover); }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">🛡️ Focus<span>Guard</span></div>
+    <div class="header-right">
+      <div class="stats">
+        <div>Сессии: <b id="statSessions">0</b></div>
+        <div>Баллы: <b id="statPoints">0</b></div>
+      </div>
+      <div class="palette" id="palette">
+        <span class="palette-label">Цвет:</span>
+      </div>
+      <button class="theme-toggle" id="themeToggle" title="Переключить тему">🌙</button>
+    </div>
+  </header>
+
+  <div class="card timer-card">
+    <div class="mode-label" id="modeLabel">Режим фокуса</div>
+    <div class="timer" id="timerDisplay">25:00</div>
+    <div class="focus-warning" id="focusWarning">🚫 Не отвлекайся!</div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <div class="buttons">
+      <button class="btn-primary" id="startBtn">Начать фокус</button>
+      <button class="btn-secondary" id="resetBtn">Сбросить</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📝 Что нужно сделать сегодня?</h2>
+    <div class="task-input">
+      <input type="text" id="taskInput" placeholder="Например: написать введение к курсовой" maxlength="80">
+      <button class="btn-primary" id="addTaskBtn">Добавить</button>
+    </div>
+    <ul class="task-list" id="taskList"></ul>
+  </div>
+
+  <footer>FocusGuard — прототип услуги для презентации</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  console.log('FocusGuard: скрипт запущен');
+
+  const FOCUS_TIME = 25 * 60;
+  const BREAK_TIME = 5 * 60;
+
+  const ACCENTS = [
+    { name: 'Оранжевый', color: '#ff8c42', dark: '#e06f2a' },
+    { name: 'Синий',     color: '#4d8cff', dark: '#2f6fe0' },
+    { name: 'Зелёный',   color: '#3ddc97', dark: '#2bb87c' },
+    { name: 'Розовый',   color: '#ff5c9e', dark: '#e0407e' },
+    { name: 'Фиолетовый',color: '#a56bff', dark: '#8449e0' },
+    { name: 'Красный',   color: '#ff5c5c', dark: '#e04040' }
+  ];
+
+  const state = {
+    mode: 'focus',
+    timeLeft: FOCUS_TIME,
+    running: false,
+    sessions: 0,
+    points: 0,
+    tasks: [],
+    theme: 'dark',
+    accentIndex: 0
+  };
+
+  let interval = null;
+
+  // ---------- Сохранение/загрузка с защитой ----------
+  function saveState() {
+    try {
+      localStorage.setItem('focusguard_v2', JSON.stringify({
+        sessions: state.sessions,
+        points: state.points,
+        tasks: state.tasks,
+        theme: state.theme,
+        accentIndex: state.accentIndex
+      }));
+    } catch (e) {
+      console.warn('Не удалось сохранить:', e);
+    }
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem('focusguard_v2');
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return;
+
+      if (typeof saved.sessions === 'number') state.sessions = saved.sessions;
+      if (typeof saved.points === 'number') state.points = saved.points;
+      if (Array.isArray(saved.tasks)) state.tasks = saved.tasks;
+      if (saved.theme === 'light' || saved.theme === 'dark') state.theme = saved.theme;
+
+      if (typeof saved.accentIndex === 'number'
+          && saved.accentIndex >= 0
+          && saved.accentIndex < ACCENTS.length) {
+        state.accentIndex = saved.accentIndex;
+      } else {
+        state.accentIndex = 0;
+      }
+    } catch (e) {
+      console.warn('Не удалось загрузить сохранение, сбрасываю:', e);
+      try { localStorage.removeItem('focusguard_v2'); } catch (_) {}
+    }
+  }
+
+  // ---------- Применение темы и акцента ----------
+  function applyTheme() {
+    document.body.classList.toggle('light', state.theme === 'light');
+    const btn = document.getElementById('themeToggle');
+    if (btn) btn.textContent = state.theme === 'light' ? '☀️' : '🌙';
+  }
+
+  function applyAccent() {
+    const accent = ACCENTS[state.accentIndex] || ACCENTS[0];
+    document.documentElement.style.setProperty('--accent', accent.color);
+    document.documentElement.style.setProperty('--accent-dark', accent.dark);
+    document.querySelectorAll('.swatch').forEach((el, i) => {
+      el.classList.toggle('active', i === state.accentIndex);
+    });
+  }
+
+  // ---------- Палитра ----------
+  function buildPalette() {
+    const palette = document.getElementById('palette');
+    if (!palette) return;
+    ACCENTS.forEach((accent, i) => {
+      const sw = document.createElement('button');
+      sw.className = 'swatch';
+      sw.style.background = accent.color;
+      sw.title = accent.name;
+      sw.setAttribute('aria-label', 'Цвет: ' + accent.name);
+      sw.addEventListener('click', function () {
+        state.accentIndex = i;
+        applyAccent();
+        saveState();
+      });
+      palette.appendChild(sw);
+    });
+  }
+
+  // ---------- Таймер ----------
+  const timerDisplay = document.getElementById('timerDisplay');
+  const modeLabel = document.getElementById('modeLabel');
+  const progressFill = document.getElementById('progressFill');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const focusWarning = document.getElementById('focusWarning');
+  const themeToggle = document.getElementById('themeToggle');
+
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+    const s = (seconds % 60).toString().padStart(2, '0');
+    return m + ':' + s;
+  }
+
+  function updateTimerUI() {
+    timerDisplay.textContent = formatTime(state.timeLeft);
+    timerDisplay.classList.toggle('break', state.mode === 'break');
+    timerDisplay.classList.toggle('running', state.running);
+
+    modeLabel.textContent = state.mode === 'focus' ? 'Режим фокуса' : 'Перерыв';
+
+    const total = state.mode === 'focus' ? FOCUS_TIME : BREAK_TIME;
+    const progress = ((total - state.timeLeft) / total) * 100;
+    progressFill.style.width = progress + '%';
+
+    startBtn.textContent = state.running
+      ? 'Пауза'
+      : (state.mode === 'focus' ? 'Начать фокус' : 'Продолжить перерыв');
+
+    const showWarning = state.running && state.mode === 'focus';
+    focusWarning.classList.toggle('visible', showWarning);
+  }
+
+  function tick() {
+    state.timeLeft--;
+    updateTimerUI();
+    if (state.timeLeft <= 0) finishSession();
+  }
+
+  function finishSession() {
+    clearInterval(interval);
+    state.running = false;
+
+    if (state.mode === 'focus') {
+      state.sessions++;
+      state.points += 10;
+      state.mode = 'break';
+      state.timeLeft = BREAK_TIME;
+      alert('🎉 Отличная работа! Сессия завершена. +10 баллов. Время отдохнуть 5 минут.');
+    } else {
+      state.mode = 'focus';
+      state.timeLeft = FOCUS_TIME;
+      alert('☕ Перерыв окончен. Пора возвращаться к фокусу!');
+    }
+
+    saveState();
+    renderStats();
+    updateTimerUI();
+  }
+
+  startBtn.addEventListener('click', function () {
+    if (state.running) {
+      clearInterval(interval);
+      state.running = false;
+    } else {
+      state.running = true;
+      interval = setInterval(tick, 1000);
+    }
+    updateTimerUI();
+  });
+
+  resetBtn.addEventListener('click', function () {
+    clearInterval(interval);
+    state.running = false;
+    state.mode = 'focus';
+    state.timeLeft = FOCUS_TIME;
+    updateTimerUI();
+  });
+
+  themeToggle.addEventListener('click', function () {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    applyTheme();
+    saveState();
+  });
+
+  // ---------- Задачи ----------
+  const taskInput = document.getElementById('taskInput');
+  const addTaskBtn = document.getElementById('addTaskBtn');
+  const taskList = document.getElementById('taskList');
+
+  function addTask() {
+    const text = taskInput.value.trim();
+    if (!text) return;
+    state.tasks.push({ id: Date.now(), text: text, done: false });
+    taskInput.value = '';
+    saveState();
+    renderTasks();
+  }
+
+  function toggleTask(id) {
+    const task = state.tasks.find(function (t) { return t.id === id; });
+    if (task) {
+      task.done = !task.done;
+      if (task.done) state.points += 5;
+      else state.points = Math.max(0, state.points - 5);
+      saveState();
+      renderTasks();
+      renderStats();
+    }
+  }
+
+  function removeTask(id) {
+    state.tasks = state.tasks.filter(function (t) { return t.id !== id; });
+    saveState();
+    renderTasks();
+  }
+
+  function renderTasks() {
+    taskList.innerHTML = '';
+    if (state.tasks.length === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'empty';
+      empty.textContent = 'Пока пусто. Добавьте первую задачу — и вперёд к фокусу!';
+      taskList.appendChild(empty);
+      return;
+    }
+
+    state.tasks.forEach(function (task) {
+      const li = document.createElement('li');
+      if (task.done) li.classList.add('done');
+
+      const check = document.createElement('div');
+      check.className = 'task-check' + (task.done ? ' done' : '');
+      check.textContent = task.done ? '✓' : '';
+      check.addEventListener('click', function () { toggleTask(task.id); });
+
+      const span = document.createElement('span');
+      span.className = 'task-text';
+      span.textContent = task.text;
+
+      const remove = document.createElement('button');
+      remove.className = 'task-remove';
+      remove.textContent = '×';
+      remove.addEventListener('click', function () { removeTask(task.id); });
+
+      li.append(check, span, remove);
+      taskList.appendChild(li);
+    });
+  }
+
+  addTaskBtn.addEventListener('click', addTask);
+  taskInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') addTask();
+  });
+
+  // ---------- Статистика ----------
+  function renderStats() {
+    document.getElementById('statSessions').textContent = state.sessions;
+    document.getElementById('statPoints').textContent = state.points;
+  }
+
+  // ---------- Старт ----------
+  try {
+    loadState();
+    buildPalette();
+    applyTheme();
+    applyAccent();
+    renderTasks();
+    renderStats();
+    updateTimerUI();
+    console.log('FocusGuard: инициализация завершена');
+  } catch (e) {
+    console.error('FocusGuard: ошибка инициализации', e);
+  }
+})();
+</script>
+</body>
+</html>
